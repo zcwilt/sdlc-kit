@@ -25,6 +25,10 @@ run_hook() { # run_hook SCRIPT DIR JSON
 }
 bash_json() { jq -cn --arg c "$1" '{tool_input: {command: $c}}'; }
 
+# --- projects without .ai/sdlc.conf are left alone
+o=$(new_project optout); rm "$o/.ai/sdlc.conf"; git -C "$o" commit -q --allow-empty -m first
+run_hook protect-master.sh "$o" "$(bash_json 'git commit -m x')"; check "no config: master commits are not blocked" 0 $?
+
 # --- protect-master
 p=$(new_project guard)
 run_hook protect-master.sh "$p" "$(bash_json 'git commit -m x')"; check "first commit is allowed" 0 $?

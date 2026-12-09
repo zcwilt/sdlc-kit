@@ -7,6 +7,8 @@
 # so a file name is never read by a shell. Blade templates (*.blade.php) are skipped.
 source "$(dirname "$0")/lib.sh"
 cd "$CLAUDE_PROJECT_DIR" || exit 0
+# Opt in per project: do nothing unless the project has .ai/sdlc.conf.
+[[ -f .ai/sdlc.conf ]] || exit 0
 file=$(jq -r '.tool_input.file_path // empty')
 [[ $file == "$PWD"/*.* && $file != *.blade.php ]] || exit 0
 extension=${file##*.}

@@ -3,6 +3,8 @@
 # This guards against accidents; it is not a security boundary.
 source "$(dirname "$0")/lib.sh"
 cd "$CLAUDE_PROJECT_DIR" || exit 0
+# Opt in per project: do nothing unless the project has .ai/sdlc.conf.
+[[ -f .ai/sdlc.conf ]] || exit 0
 command=$(jq -r '.tool_input.command // empty')
 grep -qE '\bgit\b.*\bcommit\b' <<<"$command" || exit 0
 

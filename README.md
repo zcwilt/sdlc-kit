@@ -22,6 +22,10 @@ A plan-first development process for Claude Code, packaged as a plugin.
 
 The hooks need `bash`, `git` and `jq`.
 
+## Opt in per project
+
+Installed for your user account, the plugin applies everywhere, but the hooks do nothing in a project without `.ai/sdlc.conf`. The skills are available in every project.
+
 ## What stays in each project
 
 The kit holds only what is the same everywhere. Each project keeps its own:

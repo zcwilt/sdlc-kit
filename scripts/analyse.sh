@@ -3,6 +3,8 @@
 # Each ANALYSE line in .ai/sdlc.conf is a command; all of them run, and every failure is reported.
 source "$(dirname "$0")/lib.sh"
 cd "$CLAUDE_PROJECT_DIR" || exit 0
+# Opt in per project: do nothing unless the project has .ai/sdlc.conf.
+[[ -f .ai/sdlc.conf ]] || exit 0
 # Block only once per turn, so an unfixable error cannot loop.
 [[ $(jq -r '.stop_hook_active') == true ]] && exit 0
 mapfile -t commands < <(conf_all ANALYSE)
