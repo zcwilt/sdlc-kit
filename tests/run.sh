@@ -40,35 +40,58 @@ run_hook protect-master.sh "$p" "$(bash_json 'git commit -m x')"; check "commit 
 
 # --- format
 f=$(new_project format)
-cat >"$work/fake-format" <<EOS
+for name in php-fmt web-fmt; do
+    cat >"$work/$name" <<EOS
 #!/usr/bin/env bash
-printf '%s\n' "\$@" >>"$work/format.log"
+printf '%s\\n' "$name" "\$@" >>"$work/format.log"
 EOS
-chmod +x "$work/fake-format"
+    chmod +x "$work/$name"
+done
 file_json() { jq -cn --arg f "$1" '{tool_input: {file_path: $f}}'; }
-run_hook format.sh "$f" "$(file_json "$f/app/A.php")"; check "no command configured: does nothing" 0 $?
-[[ ! -e $work/format.log ]]; check_true "no command configured: nothing ran" $?
-printf 'PLANNING_DIR=../plans\nFORMAT_PHP_CMD=%s -q\n' "$work/fake-format" >"$f/.ai/sdlc.conf"
+formatted() { [[ -e $work/format.log ]] && cat "$work/format.log"; rm -f "$work/format.log"; }
+run_hook format.sh "$f" "$(file_json "$f/app/A.php")"; check "no rules configured: does nothing" 0 $?
+[[ ! -e $work/format.log ]]; check_true "no rules configured: nothing ran" $?
+printf 'PLANNING_DIR=../plans\nFORMAT=php:%s -q\nFORMAT=js,ts,vue:%s\n' "$work/php-fmt" "$work/web-fmt" >"$f/.ai/sdlc.conf"
 run_hook format.sh "$f" "$(file_json "$f/app/A.php")"; check "formats a php file" 0 $?
-[[ $(cat "$work/format.log") == $'-q\n./app/A.php' ]]; check_true "php file is passed as one argument" $?
-rm "$work/format.log"
+[[ $(formatted) == $'php-fmt\n-q\n./app/A.php' ]]; check_true "php file uses the php rule, as one argument" $?
+run_hook format.sh "$f" "$(file_json "$f/resources/js/pages/Home.vue")"
+[[ $(formatted) == $'web-fmt\n./resources/js/pages/Home.vue' ]]; check_true "vue file uses the web rule" $?
+run_hook format.sh "$f" "$(file_json "$f/resources/js/app.TS")"
+[[ $(formatted) == $'web-fmt\n./resources/js/app.TS' ]]; check_true "extensions match regardless of case" $?
+run_hook format.sh "$f" "$(file_json "$f/README.md")"; check "unlisted extension" 0 $?
+[[ -z $(formatted) ]]; check_true "unlisted extensions are skipped" $?
+run_hook format.sh "$f" "$(file_json "$f/resources/views/a.blade.php")"
+[[ -z $(formatted) ]]; check_true "blade templates are skipped" $?
+run_hook format.sh "$f" "$(file_json "/elsewhere/A.php")"
+[[ -z $(formatted) ]]; check_true "files outside the project are skipped" $?
 run_hook format.sh "$f" "$(file_json "$f/app/\$(touch $work/pwned).php")"; check "odd file name" 0 $?
 [[ ! -e $work/pwned ]]; check_true "a file name is never run as a command" $?
-[[ $(tail -n 1 "$work/format.log") == "./app/\$(touch $work/pwned).php" ]]; check_true "odd file name arrives unchanged" $?
-rm "$work/format.log"
-run_hook format.sh "$f" "$(file_json "$f/resources/views/a.blade.php")"; run_hook format.sh "$f" "$(file_json "$f/app/a.js")"
-[[ ! -e $work/format.log ]]; check_true "blade and non-php files are skipped" $?
+[[ $(formatted | tail -n 1) == "./app/\$(touch $work/pwned).php" ]]; check_true "odd file name arrives unchanged" $?
+printf 'FORMAT=php:false\nFORMAT=no-colon-here\n' >"$f/.ai/sdlc.conf"
+run_hook format.sh "$f" "$(file_json "$f/app/A.php")"; check "a failing formatter is reported" 1 $?
+run_hook format.sh "$f" "$(file_json "$f/app/A.txt")"; check "a rule without a colon is ignored" 0 $?
 
 # --- analyse
 a=$(new_project analyse)
 stop='{"stop_hook_active": false}'
-run_hook analyse.sh "$a" "$stop"; check "no command configured" 0 $?
-printf 'ANALYSE_CMD=false\n' >"$a/.ai/sdlc.conf"
+run_hook analyse.sh "$a" "$stop"; check "nothing configured" 0 $?
+printf 'ANALYSE=false\n' >"$a/.ai/sdlc.conf"
 run_hook analyse.sh "$a" "$stop"; check "failing analysis blocks" 2 $?
 run_hook analyse.sh "$a" '{"stop_hook_active": true}'; check "blocks only once per turn" 0 $?
-printf 'ANALYSE_CMD=true\n' >"$a/.ai/sdlc.conf"
+printf 'ANALYSE=true\n' >"$a/.ai/sdlc.conf"
 run_hook analyse.sh "$a" "$stop"; check "passing analysis" 0 $?
-printf 'ANALYSE_CMD=false\nENV_CHECK_CMD=false\n' >"$a/.ai/sdlc.conf"
+cat >"$work/tool" <<EOS
+#!/usr/bin/env bash
+echo "\$1 ran" >>"$work/analyse.log"
+[[ \$1 != fail* ]]
+EOS
+chmod +x "$work/tool"
+printf 'ANALYSE=%s fail-one\nANALYSE=%s pass\nANALYSE=%s fail-two\n' "$work/tool" "$work/tool" "$work/tool" >"$a/.ai/sdlc.conf"
+out=$(CLAUDE_PROJECT_DIR=$a "$here/scripts/analyse.sh" <<<"$stop" 2>&1); code=$?
+check "any failing command blocks" 2 $code
+[[ $(wc -l <"$work/analyse.log") == 3 ]]; check_true "every command runs" $?
+[[ $out == *"fail-one failed"* && $out == *"fail-two failed"* && $out != *"pass failed"* ]]; check_true "every failure is reported" $?
+printf 'ANALYSE=false\nENV_CHECK_CMD=false\n' >"$a/.ai/sdlc.conf"
 run_hook analyse.sh "$a" "$stop"; check "environment down: skipped with a message" 1 $?
 
 echo "$pass passed, $fail failed"

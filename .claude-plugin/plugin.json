@@ -1,6 +1,6 @@
 {
   "name": "sdlc",
   "description": "A plan-first development process: planning, test-first implementation, independent code and security reviews, and hooks that protect the main branch, format PHP and run static analysis.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT"
 }

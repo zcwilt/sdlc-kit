@@ -10,3 +10,15 @@ conf() {
     value=${value%\"}
     printf '%s' "${value:-${2:-}}"
 }
+
+# conf_all KEY: print the value of every KEY line, one per line, in file order.
+conf_all() {
+    local file="$CLAUDE_PROJECT_DIR/.ai/sdlc.conf" value
+    [[ -f $file ]] || return 0
+    while IFS= read -r value; do
+        value=${value#\"}
+        value=${value%\"}
+        [[ -n $value ]] && printf '%s\n' "$value"
+    done < <(grep -E "^$1=" "$file" | cut -d= -f2-)
+    return 0
+}

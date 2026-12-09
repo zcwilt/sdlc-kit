@@ -17,8 +17,8 @@ A plan-first development process for Claude Code, packaged as a plugin.
 | Hook | What it does |
 |---|---|
 | `protect-master` | Blocks `git commit` on the protected branch once it has a first commit. It guards against accidents, not against a determined user. |
-| `format` | Runs a formatter on each PHP file Claude edits |
-| `analyse` | Runs static analysis when Claude finishes and sends errors back, once per turn |
+| `format` | Runs a formatter on each file Claude edits, chosen by file extension |
+| `analyse` | Runs static analysis commands when Claude finishes and sends errors back, once per turn |
 
 The hooks need `bash`, `git` and `jq`.
 
@@ -46,8 +46,8 @@ The kit holds only what is the same everywhere. Each project keeps its own:
 |---|---|
 | `PLANNING_DIR` | Plans directory, relative to the project |
 | `PROTECTED_BRANCH` | Default `master` |
-| `FORMAT_PHP_CMD` | Optional. The edited file is added as the last argument |
-| `ANALYSE_CMD` | Optional. Non-zero exit sends the output to Claude |
+| `FORMAT` | Optional, repeatable: `extensions:command`, such as `php:vendor/bin/pint -q` or `js,ts,vue:npx prettier --write`. The edited file is added as the last argument. Extensions match any case. Blade templates are skipped. |
+| `ANALYSE` | Optional, repeatable. Every command runs; any non-zero exit sends all the failures to Claude |
 | `ENV_CHECK_CMD` | Optional. If it fails, analysis is skipped |
 
 Under DDEV, use `ddev exec --raw` for the formatter so a file name is never read by a shell.
@@ -58,7 +58,7 @@ Under DDEV, use `ddev exec --raw` for the formatter so a file name is never read
 
 ## Known limits
 
-- The formatter hook is for PHP files only.
+- A formatter has to accept a file path as its last argument and format that file in place.
 - The security audit text leans towards PHP and Laravel examples, such as `composer audit`.
 
 ## Licence
