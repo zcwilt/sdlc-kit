@@ -1,0 +1,11 @@
+{
+  "name": "sdlc-kit",
+  "owner": { "name": "SDLC kit" },
+  "plugins": [
+    {
+      "name": "sdlc",
+      "source": "./",
+      "description": "A plan-first development process with independent reviews and guard hooks."
+    }
+  ]
+}
